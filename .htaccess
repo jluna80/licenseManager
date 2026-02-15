@@ -1,0 +1,26 @@
+# .htaccess
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    
+    # Forzar HTTPS si ENABLE_SSL_ONLY está activado
+    RewriteCond %{HTTPS} off
+    RewriteCond %{REQUEST_URI} !^/licenseserver/health\.php
+    RewriteRule ^(.*)$ https://%{HTTP_HOST}/$1 [R=301,L]
+</IfModule>
+
+# Proteger archivos sensibles
+<FilesMatch "^(config\.php|database\.sql|Auth\.php)$">
+    Order Allow,Deny
+    Deny from all
+</FilesMatch>
+
+# Headers de seguridad
+<IfModule mod_headers.c>
+    Header set X-Content-Type-Options "nosniff"
+    Header set X-Frame-Options "DENY"
+    Header set X-XSS-Protection "1; mode=block"
+    Header set Referrer-Policy "strict-origin-when-cross-origin"
+</IfModule>
+
+# Deshabilitar listado de directorios
+Options -Indexes

@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test - Cliente de Licencias</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        
+        .container {
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            max-width: 600px;
+            width: 100%;
+            padding: 40px;
+        }
+        
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+            text-align: center;
+        }
+        
+        .subtitle {
+            color: #666;
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 14px;
+        }
+        
+        .info-box {
+            background: #f0f8ff;
+            border-left: 4px solid #667eea;
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+            font-size: 14px;
+        }
+        
+        .info-box code {
+            background: #eee;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-family: monospace;
+        }
+        
+        .buttons {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+        }
+        
+        button {
+            flex: 1;
+            min-width: 140px;
+            padding: 12px 20px;
+            border: none;
+            border-radius: 5px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            background: #5568d3;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4);
+        }
+        
+        .btn-secondary {
+            background: #e0e0e0;
+            color: #333;
+        }
+        
+        .btn-secondary:hover {
+            background: #d0d0d0;
+        }
+        
+        .btn-danger {
+            background: #ff6b6b;
+            color: white;
+        }
+        
+        .btn-danger:hover {
+            background: #ff5252;
+        }
+        
+        .console {
+            background: #1e1e1e;
+            color: #0f0;
+            padding: 15px;
+            border-radius: 5px;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            max-height: 300px;
+            overflow-y: auto;
+            margin-bottom: 20px;
+            line-height: 1.4;
+        }
+        
+        .console-line {
+            margin: 4px 0;
+            display: flex;
+            gap: 8px;
+        }
+        
+        .console-time {
+            color: #888;
+            min-width: 80px;
+        }
+        
+        .console-log {
+            color: #0f0;
+        }
+        
+        .console-warn {
+            color: #ff0;
+        }
+        
+        .console-error {
+            color: #f00;
+        }
+        
+        .status {
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+            font-weight: 600;
+        }
+        
+        .status.loading {
+            background: #fff3cd;
+            color: #856404;
+            border: 1px solid #ffeaa7;
+        }
+        
+        .status.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        
+        .status.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        
+        .license-info {
+            background: #f9f9f9;
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+            border: 1px solid #ddd;
+        }
+        
+        .license-info h3 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 14px;
+        }
+        
+        .license-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 6px 0;
+            border-bottom: 1px solid #eee;
+            font-size: 13px;
+        }
+        
+        .license-item:last-child {
+            border-bottom: none;
+        }
+        
+        .license-item strong {
+            color: #667eea;
+        }
+        
+        .file-input {
+            display: none;
+        }
+        
+        .label-file {
+            display: inline-block;
+            padding: 12px 20px;
+            background: #667eea;
+            color: white;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            text-align: center;
+            flex: 1;
+            min-width: 140px;
+        }
+        
+        .label-file:hover {
+            background: #5568d3;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔒 Cliente de Licencias - Test</h1>
+        <p class="subtitle">Prueba tu licencia para wasabi.infoo.cl</p>
+        
+        <div class="info-box">
+            <strong>📝 Instrucciones:</strong><br>
+            1. Haz clic en "Cargar .lic" y selecciona tu archivo de licencia<br>
+            2. La licencia se guardará y verificará automáticamente<br>
+            3. Los heartbeats se mostrarán en la consola
+        </div>
+        
+        <div id="status" class="status" style="display: none;"></div>
+        
+        <div id="licenseInfo" class="license-info" style="display: none;">
+            <h3>Información de Licencia Cargada:</h3>
+        </div>
+        
+        <div class="buttons">
+            <label class="label-file">
+                📁 Cargar .lic
+                <input type="file" class="file-input" accept=".lic" id="licenseFile">
+            </label>
+            <button class="btn-primary" id="testHeartbeat">🔄 Test Heartbeat</button>
+            <button class="btn-secondary" id="clearStorage">🗑️ Limpiar Local Storage</button>
+        </div>
+        
+        <div class="console" id="console"></div>
+        
+        <div style="font-size: 12px; color: #666; text-align: center;">
+            💡 Abre la consola del navegador (F12) para ver más detalles
+        </div>
+    </div>
+
+    <script>
+        // ===== CLIENTE DE LICENCIAS (incluido directamente) =====
+        class LicenseClient {
+            constructor(serverUrl = 'https://tuservidor.com/licenseserver/api') {
+                this.serverUrl = serverUrl;
+                this.licenseData = null;
+                this.heartbeatInterval = null;
+                this.SECRET_KEY = 'cambia_esto_por_una_clave_secreta_muy_larga_y_segura_123!';
+            }
+
+            async loadLicenseFile(fileContent) {
+                try {
+                    const license = JSON.parse(fileContent);
+                    const signatureValid = await this.verifySignature(license);
+                    if (!signatureValid) {
+                        throw new Error('Firma de licencia inválida - Licencia modificada o corrupta');
+                    }
+                    this.licenseData = license;
+                    localStorage.setItem('license', JSON.stringify(license));
+                    this.startHeartbeat();
+                    return { success: true, license: license };
+                } catch (e) {
+                    return { success: false, error: e.message };
+                }
+            }
+
+            async verifySignature(license) {
+                try {
+                    if (!license.signature) {
+                        console.error('✗ Licencia sin firma');
+                        return false;
+                    }
+
+                    const featuresToSign = JSON.stringify(license.features || {});
+                    const dataToSign = license.license_key + license.domain + license.expires + featuresToSign + this.SECRET_KEY;
+                    
+                    const encoder = new TextEncoder();
+                    const keyData = encoder.encode(this.SECRET_KEY);
+                    const messageData = encoder.encode(dataToSign);
+                    
+                    const key = await crypto.subtle.importKey(
+                        'raw',
+                        keyData,
+                        { name: 'HMAC', hash: 'SHA-256' },
+                        false,
+                        ['sign']
+                    );
+                    
+                    const signatureBuffer = await crypto.subtle.sign('HMAC', key, messageData);
+                    const expectedSignature = Array.from(new Uint8Array(signatureBuffer))
+                        .map(b => b.toString(16).padStart(2, '0'))
+                        .join('');
+                    
+                    const isValid = expectedSignature === license.signature;
+                    
+                    if (!isValid) {
+                        console.error('✗ Firma de licencia inválida');
+                        console.error(`  Esperada: ${expectedSignature}`);
+                        console.error(`  Recibida: ${license.signature}`);
+                    } else {
+                        console.log('✓ Firma de licencia válida');
+                    }
+                    
+                    return isValid;
+                } catch (e) {
+                    console.error('Error al verificar firma:', e);
+                    return false;
+                }
+            }
+
+            startHeartbeat() {
+                if (!this.licenseData) return;
+                this.doHeartbeat();
+                this.updateHeartbeatInterval();
+            }
+
+            updateHeartbeatInterval() {
+                if (this.heartbeatInterval) clearInterval(this.heartbeatInterval);
+                const exp = new Date(this.licenseData.expires);
+                const now = new Date();
+                const daysLeft = Math.ceil((exp - now) / (1000 * 60 * 60 * 24));
+                const interval = daysLeft < 0 ? 1 * 60 * 1000 : 24 * 60 * 60 * 1000;
+                this.heartbeatInterval = setInterval(() => this.doHeartbeat(), interval);
+            }
+
+            async doHeartbeat() {
+                if (!this.licenseData) return false;
+                try {
+                    const response = await fetch(this.serverUrl + '/heartbeat.php', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            domain: this.licenseData.domain,
+                            license_key: this.licenseData.license_key
+                        })
+                    });
+                    const data = await response.json();
+                    if (data.valid && data.license_key) {
+                        this.licenseData.license_key = data.license_key;
+                        this.licenseData.expires = data.expiration_date;
+                        localStorage.setItem('license', JSON.stringify(this.licenseData));
+                        return true;
+                    }
+                    return false;
+                } catch (e) {
+                    console.error('Heartbeat error:', e);
+                    return false;
+                }
+            }
+        }
+        
+        // ===== CONFIGURACIÓN =====
+        const CONFIG = {
+            serverUrl: 'https://infoo.cl/licenseManager/api',
+            domain: 'wasabi.infoo.cl'
+        };
+
+        // ===== LOGGER =====
+        const Logger = {
+            logs: [],
+            log(message, type = 'log') {
+                const time = new Date().toLocaleTimeString();
+                const entry = { time, message, type };
+                this.logs.push(entry);
+                this.render();
+                console[type === 'error' ? 'error' : type === 'warn' ? 'warn' : 'log'](message);
+            },
+            render() {
+                const consoleEl = document.getElementById('console');
+                consoleEl.innerHTML = this.logs.map(log => `
+                    <div class="console-line">
+                        <span class="console-time">${log.time}</span>
+                        <span class="console-${log.type}">${log.message}</span>
+                    </div>
+                `).join('');
+                consoleEl.scrollTop = consoleEl.scrollHeight;
+            }
+        };
+
+        // ===== INICIALIZACIÓN =====
+        document.addEventListener('DOMContentLoaded', () => {
+            Logger.log('✓ Interfaz cargada', 'log');
+            initializeHandlers();
+        });
+
+        function initializeHandlers() {
+            // Manejo de archivo
+            document.getElementById('licenseFile').addEventListener('change', async (e) => {
+                const file = e.target.files[0];
+                if (!file) {
+                    Logger.log('⚠ No se seleccionó archivo', 'warn');
+                    return;
+                }
+                
+                Logger.log(`📂 Leyendo archivo: ${file.name}`, 'log');
+                try {
+                    const content = await file.text();
+                    Logger.log('📖 Archivo leído, procesando...', 'log');
+                    
+                    const licenseClient = new LicenseClient(CONFIG.serverUrl);
+                    const result = await licenseClient.loadLicenseFile(content);
+                    
+                    if (result.success) {
+                        Logger.log('✓ Licencia cargada y verificada', 'log');
+                        window.licenseClient = licenseClient;
+                        showLicenseInfo(result.license);
+                        setStatus('✓ Licencia válida', 'success');
+                    } else {
+                        Logger.log(`✗ Error: ${result.error}`, 'error');
+                        setStatus(`✗ Error: ${result.error}`, 'error');
+                    }
+                } catch (err) {
+                    Logger.log(`✗ Error al procesar archivo: ${err.message}`, 'error');
+                    setStatus(`✗ Error: ${err.message}`, 'error');
+                }
+            });
+            
+            // Test manual de heartbeat
+            document.getElementById('testHeartbeat').addEventListener('click', async () => {
+                if (!window.licenseClient) {
+                    Logger.log('⚠ Primero carga una licencia', 'warn');
+                    setStatus('⚠ Carga una licencia primero', 'loading');
+                    return;
+                }
+                
+                Logger.log('🔄 Iniciando heartbeat manual...', 'log');
+                setStatus('Enviando heartbeat...', 'loading');
+                
+                const result = await window.licenseClient.doHeartbeat();
+                
+                if (result) {
+                    Logger.log('✓ Heartbeat exitoso', 'log');
+                    showLicenseInfo(window.licenseClient.licenseData);
+                    setStatus('✓ Heartbeat completado', 'success');
+                } else {
+                    Logger.log('✗ Heartbeat falló', 'error');
+                    setStatus('✗ Heartbeat falló', 'error');
+                }
+            });
+            
+            // Limpiar localStorage
+            document.getElementById('clearStorage').addEventListener('click', () => {
+                localStorage.removeItem('license');
+                Logger.log('🗑️ localStorage limpiado', 'log');
+                document.getElementById('licenseInfo').style.display = 'none';
+                setStatus('', '');
+            });
+            
+            // Verificar si hay licencia guardada
+            const saved = localStorage.getItem('license');
+            if (saved) {
+                try {
+                    const license = JSON.parse(saved);
+                    window.licenseClient = new LicenseClient(CONFIG.serverUrl);
+                    window.licenseClient.licenseData = license;
+                    Logger.log('✓ Licencia encontrada en localStorage', 'log');
+                    showLicenseInfo(license);
+                    window.licenseClient.startHeartbeat();
+                } catch (err) {
+                    Logger.log(`⚠ Error al cargar licencia guardada: ${err.message}`, 'warn');
+                }
+            }
+        }
+
+        // ===== FUNCIONES AUXILIARES =====
+        function showLicenseInfo(license) {
+            const info = document.getElementById('licenseInfo');
+            const exp = new Date(license.expires);
+            const days = Math.ceil((exp - new Date()) / (1000 * 60 * 60 * 24));
+            const status = days < 0 ? '❌ Expirada' : days < 7 ? '⚠️ Próxima a expirar' : '✓ Activa';
+            
+            info.innerHTML = `
+                <h3>Información de Licencia Cargada:</h3>
+                <div class="license-item">
+                    <strong>License Key:</strong>
+                    <span style="font-family: monospace; font-size: 11px;">${license.license_key}</span>
+                </div>
+                <div class="license-item">
+                    <strong>Dominio:</strong>
+                    <span>${license.domain}</span>
+                </div>
+                <div class="license-item">
+                    <strong>Cliente:</strong>
+                    <span>${license.client.name}</span>
+                </div>
+                <div class="license-item">
+                    <strong>Producto:</strong>
+                    <span>${license.product.name}</span>
+                </div>
+                <div class="license-item">
+                    <strong>Expira:</strong>
+                    <span>${exp.toLocaleDateString('es-CL')}</span>
+                </div>
+                <div class="license-item">
+                    <strong>Días restantes:</strong>
+                    <span>${status} (${days} días)</span>
+                </div>
+                <div class="license-item">
+                    <strong>Features:</strong>
+                    <span>${JSON.stringify(license.features)}</span>
+                </div>
+            `;
+            info.style.display = 'block';
+        }
+
+        function setStatus(message, type) {
+            const status = document.getElementById('status');
+            if (!message) {
+                status.style.display = 'none';
+                return;
+            }
+            status.textContent = message;
+            status.className = `status ${type}`;
+            status.style.display = 'block';
+        }
+    </script>
+</body>
+</html>
