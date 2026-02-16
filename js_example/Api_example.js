@@ -8,6 +8,12 @@ const domain = 'sams.enlanube.io';
 // Clave para JWE (debe ser de 256 bits = 32 bytes)
 const jweSecret = Buffer.from('12345678901234567890123456789012');
 
+// // Ejemplo con crypto de Node.js para generar un HMAC-SHA256 (similar a lo que hace el servidor PHP)
+// const crypto = require('crypto');
+// const secret = 'mi_secreto'; // Cambia esto por tu clave secreta (debe ser la misma que en el servidor) puede ser un sha256 de tu clave original para asegurar que tenga la longitud correcta
+// // El resultado es un Buffer (equivalente a raw binary en PHP)
+// const jweSecret = crypto.createHash('sha256').update(secret).digest();
+
 // Datos a enviar al servidor ejemplo de json
 const data = {
     "license_key": "9360C79F-F574DD0F-0946C38E",

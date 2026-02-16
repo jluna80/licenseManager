@@ -375,7 +375,12 @@ while ($row = $result->fetch_assoc()) {
                                     <td style="padding: 10px; text-align: center;">
                                         <a href="view_license.php?id=<?= $license['id'] ?>" class="btn-small" title="Ver">👁️</a>
                                         <!-- <a href="license_form.php?id=<?= $license['id'] ?>" class="btn-small" title="Editar">✏️</a> -->
-                                        <a href="download_license.php?id=<?= $license['id'] ?>" class="btn-small" title="Descargar" download>⬇️</a>
+                                        <?php if (defined('JWE_SECRET_KEY_ONLY') && JWE_SECRET_KEY_ONLY === true): ?>
+                                            <a href="download_license.php?id=<?= $license['id'] ?>&format=jwe" class="btn-small" title="Descargar JWE" download>⬇️</a>
+                                        <?php else: ?>
+                                            <a href="download_license.php?id=<?= $license['id'] ?>&format=json" class="btn-small" title="Descargar JSON" download>⬇️</a>
+                                            <a href="download_license.php?id=<?= $license['id'] ?>&format=jwe" class="btn-small" title="Descargar JWE" download>🔒</a>
+                                        <?php endif; ?>
                                     </td>
                                 </tr>
                             <?php endforeach; ?>

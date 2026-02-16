@@ -274,7 +274,12 @@ $recent_licenses = getStmtAsArrays($stmt);
                                 <td>
                                     <a href="view_license.php?id=<?= $license['id'] ?>" class="btn-small">👁️ Ver</a>
                                     <!-- <a href="license_form.php?id=<?= $license['id'] ?>" class="btn-small btn-info">✏️ Editar</a> -->
-                                    <a href="download_license.php?id=<?= $license['id'] ?>" class="btn-small" download>⬇️ Descargar</a>
+                                    <?php if (defined('JWE_SECRET_KEY_ONLY') && JWE_SECRET_KEY_ONLY === true): ?>
+                                        <a href="download_license.php?id=<?= $license['id'] ?>&format=jwe" class="btn-small" download>⬇️ JWE</a>
+                                    <?php else: ?>
+                                        <a href="download_license.php?id=<?= $license['id'] ?>&format=json" class="btn-small" download>⬇️ JSON</a>
+                                        <a href="download_license.php?id=<?= $license['id'] ?>&format=jwe" class="btn-small" download>🔒 JWE</a>
+                                    <?php endif; ?>
                                 </td>
                             </tr>
                         <?php endforeach; ?>

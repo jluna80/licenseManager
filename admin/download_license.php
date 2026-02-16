@@ -12,6 +12,13 @@ require_once '../includes/Manager.php';
 require_once '../includes/config.php';
 
 $license_id = intval($_GET['id'] ?? 0);
+$format = $_GET['format'] ?? 'json';
+
+// Si JWE_SECRET_KEY_ONLY está activo, forzar formato JWE
+if (defined('JWE_SECRET_KEY_ONLY') && JWE_SECRET_KEY_ONLY === true) {
+    $format = 'jwe';
+}
+
 if ($license_id <= 0) {
     die('ID de licencia inválido');
 }
@@ -54,16 +61,31 @@ $license_data = [
     'signature' => signData($license['license_key'] . $license['machine_id'] . $license['expiration_date'] . json_encode($features_data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . SECRET_KEY)
 ];
 
-$json_content = json_encode($license_data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+$content = json_encode($license_data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+$extension = 'lic';
+
+// Si se solicita JWE, encriptar el contenido
+if ($format === 'jwe') {
+    if (!defined('JWE_SECRET_KEY')) {
+        die('Error: JWE_SECRET_KEY no definida en configuración');
+    }
+    try {
+        $content = encryptJWE($content, JWE_SECRET_KEY);
+        $extension = 'jwe';
+    } catch (Exception $e) {
+        die('Error generando JWE: ' . $e->getMessage());
+    }
+}
 
 // Limpiar cualquier output previo y enviar headers para descarga
 ob_clean();
 header('Content-Type: application/json');
-header('Content-Disposition: attachment; filename="license_' . htmlspecialchars($license['machine_id']) . '_' . date('Ymd') . '.lic"');
-header('Content-Length: ' . strlen($json_content));
+header('Content-Disposition: attachment; filename="license_' . htmlspecialchars($license['machine_id']) . '_' . date('Ymd') . '.' . $extension . '"');
+header('Content-Length: ' . strlen($content));
 header('Cache-Control: no-cache, no-store, must-revalidate');
 header('Pragma: no-cache');
 header('Expires: 0');
 
-echo $json_content;
+echo $content;
 exit;
+?>

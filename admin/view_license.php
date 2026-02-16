@@ -208,7 +208,13 @@ $metadata = json_decode($license['license_metadata'] ?? '{}', true);
                 <div class="detail-section action-buttons">
                     <a href="index.php" class="btn btn-secondary">Volver</a>
                     <a href="license_form.php?id=<?= $license['id'] ?>" class="btn btn-info">✏️ Editar</a>
-                    <a href="download_license.php?id=<?= $license['id'] ?>" class="btn btn-primary" download>⬇️ Descargar</a>
+                    
+                    <?php if (defined('JWE_SECRET_KEY_ONLY') && JWE_SECRET_KEY_ONLY === true): ?>
+                        <a href="download_license.php?id=<?= $license['id'] ?>&format=jwe" class="btn btn-primary" download>⬇️ Descargar JWE</a>
+                    <?php else: ?>
+                        <a href="download_license.php?id=<?= $license['id'] ?>&format=json" class="btn btn-primary" download>⬇️ Descargar JSON</a>
+                        <a href="download_license.php?id=<?= $license['id'] ?>&format=jwe" class="btn btn-info" download>🔒 Descargar JWE</a>
+                    <?php endif; ?>
                     
                     <form method="POST" action="license_action.php" style="display: inline;">
                         <input type="hidden" name="csrf_token" value="<?= generateCSRFToken() ?>">
