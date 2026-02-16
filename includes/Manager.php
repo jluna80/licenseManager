@@ -277,7 +277,7 @@ class Manager {
     public function getLicenseById($id) {
         $stmt = $this->db->prepare("
             SELECT l.id, l.license_key, l.client_id, l.product_id, l.machine_id, l.machine_id_type,
-                   l.issued_date, l.expiration_date, l.last_heartbeat, l.max_offline_days,
+                   l.issued_date, l.expiration_date, l.last_heartbeat, l.max_offline_days, l.auto_renew,
                    l.is_active, l.is_revoked, l.license_metadata, l.created_at, l.updated_at,
                    c.name as client_name, c.email as client_email, c.company as client_company,
                    p.name as product_name, p.description as product_description, p.price as product_price
@@ -367,7 +367,7 @@ class Manager {
     /**
      * Actualizar detalles de una licencia
      */
-    public function updateLicense($id, $days, $custom_url = '', $features = []) {
+    public function updateLicense($id, $days, $custom_url = '', $features = [], $auto_renew = null) {
         // Calcular nueva fecha de expiración
         $expiration_date = date('Y-m-d', strtotime("+$days days"));
         
@@ -389,9 +389,14 @@ class Manager {
         
         $metadata_json = json_encode($metadata);
         
+        // Si auto_renew es null, mantener el valor actual
+        if ($auto_renew === null) {
+            $auto_renew = (bool)$license['auto_renew'];
+        }
+        
         $stmt = $this->db->prepare("
             UPDATE licenses 
-            SET expiration_date = ?, license_metadata = ? 
+            SET expiration_date = ?, license_metadata = ?, auto_renew = ? 
             WHERE id = ?
         ");
         
@@ -400,7 +405,8 @@ class Manager {
             return ['success' => false, 'error' => 'Error del sistema'];
         }
         
-        $stmt->bind_param("ssi", $expiration_date, $metadata_json, $id);
+        $auto_renew_int = $auto_renew ? 1 : 0;
+        $stmt->bind_param("ssii", $expiration_date, $metadata_json, $auto_renew_int, $id);
         
         if ($stmt->execute()) {
             $stmt->close();
@@ -409,6 +415,28 @@ class Manager {
             error_log("Error al actualizar licencia: " . $this->db->error);
             $stmt->close();
             return ['success' => false, 'error' => 'Error al actualizar licencia'];
+        }
+    }
+    
+    /**
+     * Actualizar auto_renew de una licencia
+     */
+    public function setAutoRenew($id, $auto_renew) {
+        $auto_renew_int = $auto_renew ? 1 : 0;
+        $stmt = $this->db->prepare("UPDATE licenses SET auto_renew = ? WHERE id = ?");
+        if (!$stmt) {
+            return ['success' => false, 'error' => 'Error del sistema'];
+        }
+        
+        $stmt->bind_param("ii", $auto_renew_int, $id);
+        
+        if ($stmt->execute()) {
+            $stmt->close();
+            $status = $auto_renew ? 'activado' : 'desactivado';
+            return ['success' => true, 'message' => 'Auto-renovación ' . $status];
+        } else {
+            $stmt->close();
+            return ['success' => false, 'error' => 'Error al actualizar auto-renovación'];
         }
     }
 }

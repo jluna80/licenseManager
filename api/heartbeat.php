@@ -50,7 +50,9 @@ if (!validateDomain($domain)) {
 //     $stmt->bind_param("ss", $license_key, $domain);
 // } else {
     $stmt = $db->prepare("
-        SELECT l.*, c.name as client_name, c.email as client_email, 
+        SELECT l.id, l.license_key, l.machine_id, l.machine_id_type, l.issued_date, l.expiration_date,
+               l.last_heartbeat, l.max_offline_days, l.auto_renew, l.is_active, l.is_revoked, 
+               l.license_metadata, c.name as client_name, c.email as client_email, 
                p.name as product_name, p.description as product_description
         FROM licenses l
         JOIN clients c ON l.client_id = c.id
@@ -97,15 +99,28 @@ if ($today > $license['expiration_date']) {
     exit;
 }
 
-// ¡HEARTBEAT! Renovar por 3 meses más
-$new_expiration = date('Y-m-d', strtotime("+" . HEARTBEAT_GRACE_DAYS . " days"));
+// ¡HEARTBEAT! Registrar y renovar si auto_renew está activado
+$new_expiration = $license['expiration_date']; // Por defecto, mantener la misma fecha
 
-$update_stmt = $db->prepare("
-    UPDATE licenses 
-    SET last_heartbeat = NOW(), expiration_date = ? 
-    WHERE id = ?
-");
-$update_stmt->bind_param("si", $new_expiration, $license['id']);
+if ($license['auto_renew']) {
+    // Si auto_renew es true, renovar por el período de gracia
+    $new_expiration = date('Y-m-d', strtotime("+" . HEARTBEAT_GRACE_DAYS . " days"));
+    
+    $update_stmt = $db->prepare("
+        UPDATE licenses 
+        SET last_heartbeat = NOW(), expiration_date = ? 
+        WHERE id = ?
+    ");
+    $update_stmt->bind_param("si", $new_expiration, $license['id']);
+} else {
+    // Si auto_renew es false, solo registrar el heartbeat sin renovar
+    $update_stmt = $db->prepare("
+        UPDATE licenses 
+        SET last_heartbeat = NOW()
+        WHERE id = ?
+    ");
+    $update_stmt->bind_param("i", $license['id']);
+}
 $update_stmt->execute();
 $update_stmt->close();
 

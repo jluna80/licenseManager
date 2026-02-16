@@ -54,6 +54,7 @@ CREATE TABLE licenses (
     
     -- Configuración
     max_offline_days INT DEFAULT 90,
+    auto_renew BOOLEAN DEFAULT TRUE,
     is_active BOOLEAN DEFAULT TRUE,
     is_revoked BOOLEAN DEFAULT FALSE,
     

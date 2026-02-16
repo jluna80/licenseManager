@@ -67,7 +67,9 @@ while ($row = $result->fetch_assoc()) {
 // Obtener licencias recientes
 $recent_licenses = [];
 $stmt = $db->prepare("
-    SELECT l.*, c.name as client_name, p.name as product_name 
+    SELECT l.id, l.license_key, l.client_id, l.product_id, l.machine_id, l.expiration_date, 
+           l.last_heartbeat, l.is_active, l.is_revoked, l.auto_renew, 
+           c.name as client_name, p.name as product_name 
     FROM licenses l
     JOIN clients c ON l.client_id = c.id
     JOIN products p ON l.product_id = p.id
@@ -214,7 +216,10 @@ $recent_licenses = getStmtAsArrays($stmt);
         </div>
         
         <div class="licenses-section">
-            <h2>Licencias Recientes</h2>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                <h2>Licencias Recientes</h2>
+                <a href="licenses.php" class="btn btn-primary" style="margin: 0;">Ver todas las licencias →</a>
+            </div>
             <div class="table-responsive">
                 <table class="licenses-table">
                     <thead>
@@ -224,6 +229,7 @@ $recent_licenses = getStmtAsArrays($stmt);
                             <th>Producto</th>
                             <th>Dominio</th>
                             <th>Expira</th>
+                            <th>Auto-Renew</th>
                             <th>Último Heartbeat</th>
                             <th>Estado</th>
                             <th>Acciones</th>
@@ -251,22 +257,24 @@ $recent_licenses = getStmtAsArrays($stmt);
                                 : 'heartbeat-never';
                             ?>
                             <tr>
-                                <td><code><?= htmlspecialchars($license['license_key']) ?></code></td>
+                                <td><code><?= htmlspecialchars(substr($license['license_key'], 0, 16)) ?>...</code></td>
                                 <td><?= htmlspecialchars($license['client_name']) ?></td>
                                 <td><?= htmlspecialchars($license['product_name']) ?></td>
                                 <td><?= htmlspecialchars($license['machine_id']) ?></td>
                                 <td><?= date('d/m/Y', strtotime($license['expiration_date'])) ?></td>
+                                <td style="text-align: center;">
+                                    <span style="background: <?= $license['auto_renew'] ? '#d4edda' : '#f8d7da' ?>; padding: 4px 8px; border-radius: 3px; font-size: 12px; color: <?= $license['auto_renew'] ? '#155724' : '#721c24' ?>; font-weight: 600;">
+                                        <?= $license['auto_renew'] ? '✓ Sí' : '✗ No' ?>
+                                    </span>
+                                </td>
                                 <td class="<?= $heartbeat_class ?>">
                                     <?= $license['last_heartbeat'] ? date('d/m/Y H:i', strtotime($license['last_heartbeat'])) : 'Nunca' ?>
                                 </td>
                                 <td><span class="status-badge <?= $status_class ?>"><?= $status_text ?></span></td>
                                 <td>
                                     <a href="view_license.php?id=<?= $license['id'] ?>" class="btn-small">👁️ Ver</a>
-                                    <a href="license_form.php?id=<?= $license['id'] ?>" class="btn-small btn-info">✏️ Editar</a>
+                                    <!-- <a href="license_form.php?id=<?= $license['id'] ?>" class="btn-small btn-info">✏️ Editar</a> -->
                                     <a href="download_license.php?id=<?= $license['id'] ?>" class="btn-small" download>⬇️ Descargar</a>
-                                    <a href="revoke_license.php?id=<?= $license['id'] ?>" 
-                                       class="btn-small btn-danger" 
-                                       onclick="return confirm('¿Está seguro de revocar esta licencia?')">🚫 Revocar</a>
                                 </td>
                             </tr>
                         <?php endforeach; ?>

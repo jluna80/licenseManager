@@ -31,6 +31,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $days = intval($_POST['expiration_days'] ?? 30);
         $custom_url = filter_var($_POST['custom_url'] ?? '', FILTER_VALIDATE_URL) ?: '';
         $features_input = sanitize($_POST['features'] ?? '');
+        $auto_renew = isset($_POST['auto_renew']) ? true : false;
         $csrf = $_POST['csrf_token'] ?? '';
         
         if (!verifyCSRFToken($csrf)) {
@@ -79,7 +80,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $license_id,
             $days,
             $custom_url,
-            $features_data
+            $features_data,
+            $auto_renew
         );
         
         if ($result['success']) {
@@ -192,6 +194,15 @@ $days_remaining = ceil(($expiration_date - $today) / 86400);
                             <input type="url" id="custom_url" name="custom_url" 
                                    value="<?= htmlspecialchars($metadata['license_server'] ?? '') ?>"
                                    placeholder="https://tuservidor.com/api">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="auto_renew">
+                                <input type="checkbox" id="auto_renew" name="auto_renew" 
+                                       value="1" <?= $license['auto_renew'] ? 'checked' : '' ?>>
+                                Las renovaciones de heartbeat extienden el plazo de vencimiento
+                            </label>
+                            <small>Si está desactivado, los heartbeats solo validarán sin renovar la licencia</small>
                         </div>
 
                         <div class="form-group">

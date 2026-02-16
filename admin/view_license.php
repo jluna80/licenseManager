@@ -150,6 +150,12 @@ $metadata = json_decode($license['license_metadata'] ?? '{}', true);
                             <span><?= $license['max_offline_days'] ?></span>
                         </div>
                         <div class="detail-item">
+                            <label>Auto-Renovación:</label>
+                            <span class="badge badge-<?= $license['auto_renew'] ? 'success' : 'warning' ?>">
+                                <?= $license['auto_renew'] ? '✓ Activada' : '✗ Desactivada' ?>
+                            </span>
+                        </div>
+                        <div class="detail-item">
                             <label>Último Heartbeat:</label>
                             <span>
                                 <?= $license['last_heartbeat'] 
@@ -203,6 +209,17 @@ $metadata = json_decode($license['license_metadata'] ?? '{}', true);
                     <a href="index.php" class="btn btn-secondary">Volver</a>
                     <a href="license_form.php?id=<?= $license['id'] ?>" class="btn btn-info">✏️ Editar</a>
                     <a href="download_license.php?id=<?= $license['id'] ?>" class="btn btn-primary" download>⬇️ Descargar</a>
+                    
+                    <form method="POST" action="license_action.php" style="display: inline;">
+                        <input type="hidden" name="csrf_token" value="<?= generateCSRFToken() ?>">
+                        <input type="hidden" name="action" value="toggle_auto_renew">
+                        <input type="hidden" name="license_id" value="<?= $license['id'] ?>">
+                        <input type="hidden" name="auto_renew" value="<?= $license['auto_renew'] ? '0' : '1' ?>">
+                        <input type="hidden" name="redirect" value="view_license.php?id=<?= $license['id'] ?>">
+                        <button type="submit" class="btn btn-<?= $license['auto_renew'] ? 'warning' : 'success' ?>">
+                            <?= $license['auto_renew'] ? '🔄 Desactivar Auto-Renovación' : '🔄 Activar Auto-Renovación' ?>
+                        </button>
+                    </form>
                     
                     <?php if ($license['is_revoked']): ?>
                         <a href="activate_license.php?id=<?= $license['id'] ?>" 
