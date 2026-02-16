@@ -1,6 +1,6 @@
 // client_example.js - Código para tu software
 class LicenseClient {
-    constructor(serverUrl = 'https://tuservidor.com/licenseserver/api') {
+    constructor(serverUrl = 'https://tuservidor.com/licenseserver/api/heartbeat.php') {
         this.serverUrl = serverUrl;
         this.licenseData = null;
         this.heartbeatInterval = null;
