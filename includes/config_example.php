@@ -189,4 +189,98 @@ function getStmtAsRowArray($stmt) {
 function validateDomain($domain) {
     return preg_match('/^([a-z0-9-]+\.)+[a-z]{2,}$/i', $domain);
 }
+
+// ==================== FUNCIONES HELPER JWE ====================
+
+function base64url_encode($data) {
+    return rtrim(strtr(base64_encode($data), '+/', '-_'), '=');
+}
+
+/**
+ * Encripta datos en un JWE usando Direct Encryption con AES-256-GCM
+ */
+function encryptJWE($payload, $secret) {
+    $header = ['alg' => 'dir', 'enc' => 'A256GCM'];
+    $encodedHeader = base64url_encode(json_encode($header));
+    
+    // Preparar clave (debe coincidir con la lógica de desencriptación)
+    if (strlen($secret) === 32) {
+        $key = $secret;
+    } else {
+        $key = hash('sha256', $secret, true);
+    }
+    
+    // IV de 12 bytes (96 bits) recomendado para GCM
+    $iv = openssl_random_pseudo_bytes(12);
+    $tag = ""; // Se pasará por referencia
+    
+    // Encriptar y generar Tag de autenticación
+    // IMPORTANTE: Pasar $encodedHeader como AAD para proteger la integridad del header
+    $ciphertext = openssl_encrypt($payload, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $iv, $tag, $encodedHeader, 16);
+    
+    if ($ciphertext === false) {
+        throw new Exception("Fallo al encriptar JWE: " . openssl_error_string());
+    }
+    
+    // JWE Compact Serialization: Header..IV.Ciphertext.Tag
+    return $encodedHeader . '..' . base64url_encode($iv) . '.' . base64url_encode($ciphertext) . '.' . base64url_encode($tag);
+}
+
+function base64url_decode($data) {
+    $remainder = strlen($data) % 4;
+    if ($remainder) {
+        $data .= str_repeat('=', 4 - $remainder);
+    }
+    return base64_decode(strtr($data, '-_', '+/'));
+}
+
+/**
+ * Desencripta un JWE usando Direct Encryption con AES-256-GCM
+ * Estructura esperada: Header.Key(empty).IV.Ciphertext.Tag
+ */
+function decryptJWE($jwe, $secret) {
+    $parts = explode('.', trim($jwe));
+    if (count($parts) !== 5) {
+        throw new Exception("Formato JWE inválido");
+    }
+
+    list($encodedHeader, $encodedKey, $encodedIv, $encodedCiphertext, $encodedTag) = $parts;
+
+    $header = json_decode(base64url_decode($encodedHeader), true);
+    if (!$header) {
+        throw new Exception("Header JWE corrupto");
+    }
+
+    // Validar algoritmos (Asumiendo Direct Encryption con AES-GCM)
+    // Si tu cliente usa otros algoritmos, ajusta estas validaciones
+    if (($header['alg'] ?? '') !== 'dir') throw new Exception("Algoritmo JWE no soportado (se espera 'dir')");
+    if (($header['enc'] ?? '') !== 'A256GCM') throw new Exception("Encriptación JWE no soportada (se espera 'A256GCM')");
+
+    $iv = base64url_decode($encodedIv);
+    $ciphertext = base64url_decode($encodedCiphertext);
+    $tag = base64url_decode($encodedTag);
+    
+    // En alg='dir', la clave compartida se usa directamente como CEK.
+    // AES-256 requiere exactamente 32 bytes.
+    if (strlen($secret) === 32) {
+        $key = $secret;
+    } else {
+        $key = hash('sha256', $secret, true);
+    }
+
+    // IMPORTANTE: Pasar el header codificado como AAD (Additional Authenticated Data) para validar la integridad
+    $decrypted = openssl_decrypt($ciphertext, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $iv, $tag, $encodedHeader);
+
+    if ($decrypted === false) {
+        throw new Exception("Fallo en desencriptación (firma o clave inválida) - OpenSSL: " . openssl_error_string());
+    }
+
+    $data = json_decode($decrypted, true);
+    if (json_last_error() !== JSON_ERROR_NONE) {
+        error_log("JWE Desencriptado exitosamente pero NO es JSON válido. Contenido: " . $decrypted);
+        throw new Exception("El contenido desencriptado no es un JSON válido");
+    }
+
+    return $data;
+}
 ?>
