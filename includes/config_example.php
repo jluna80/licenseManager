@@ -16,6 +16,8 @@ define('DB_NAME', 'license_server');
 
 // Seguridad
 define('SECRET_KEY', 'cambia_esto_por_una_clave_secreta_muy_larga_y_segura_123!'); // Cambia esto por una clave secreta fuerte
+define('JWE_SECRET_KEY', '12345678901234567890123456789012'); // Cambia esto por una clave secreta para JWE (debe ser de 256 bits = 32 bytes)
+define('JWE_SECRET_KEY_ONLY', false); // Si quieres usar una clave diferente solo para JWE, ponla aquí y activa esta opción
 define('HMAC_ALGO', 'sha256');
 define('ENABLE_SSL_ONLY', true); // Forzar HTTPS
 define('RATE_LIMIT', 100); // Máximas peticiones por hora por IP

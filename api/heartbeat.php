@@ -13,12 +13,32 @@ if (!checkRateLimit($_SERVER['REMOTE_ADDR'], 'heartbeat')) {
     exit;
 }
 
-$input = json_decode(file_get_contents('php://input'), true);
+$raw_input = file_get_contents('php://input');
+$input = json_decode($raw_input, true);
+
+// Si no es un JSON válido, verificar si es un JWE (Token Encriptado)
+if (json_last_error() !== JSON_ERROR_NONE || $input === null) {
+    // JWE Compact Serialization tiene 5 partes separadas por puntos
+    if (substr_count($raw_input, '.') === 4) {
+        try {
+            if (!defined('JWE_SECRET_KEY')) {
+                throw new Exception("JWE_SECRET_KEY no está definida en config.php");
+            }
+            $input = decryptJWE($raw_input, JWE_SECRET_KEY);
+            $esJWE = true;
+        } catch (Exception $e) {
+            error_log("Error procesando JWE en heartbeat: " . $e->getMessage());
+            // No salimos aquí, dejamos que las validaciones siguientes fallen por falta de 'domain'
+            $input = []; 
+        }
+    }
+}
 
 // Solo dominio es obligatorio
 if (!isset($input['domain'])) {
     http_response_code(400);
     echo json_encode(['error' => 'domain es requerido']);
+    error_log("Error en heartbeat: 'domain' no proporcionado. Request: " . json_encode($input) . " raw: " . $raw_input);
     exit;
 }
 
@@ -154,6 +174,32 @@ $signature = signData($signature_data);
 $expiration_timestamp = strtotime($new_expiration);
 $days_remaining = ceil(($expiration_timestamp - time()) / 86400);
 
+// Enviar respuesta
+if ($esJWE) {
+    // Si el request original era un JWE, responder también con un JWE para mayor seguridad
+    $response_payload = json_encode([
+        'valid' => true,
+        'license_key' => $license['license_key'],
+        'domain' => $domain,
+        'expiration_date' => $new_expiration,
+        'days_remaining' => $days_remaining,
+        'client' => [
+            'name' => $license['client_name'],
+            'email' => $license['client_email']
+        ],
+        'product' => [
+            'name' => $license['product_name'],
+            'description' => $license['product_description']
+        ],
+        'server_url' => $metadata['license_server'] ?? BASE_URL . '/api',
+        'features' => (isset($metadata['features']) && !empty($metadata['features'])) ? $metadata['features'] : (object)[],
+        'signature' => $signature,
+        'last_heartbeat' => date('Y-m-d H:i:s'),
+        'request' => $input
+    ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    // Encriptar la respuesta completa como JWE para proteger la confidencialidad e integridad de los datos sensibles
+    echo encryptJWE($response_payload, JWE_SECRET_KEY);
+} else { 
 echo json_encode([
     'valid' => true,
     'license_key' => $license['license_key'],
@@ -174,4 +220,98 @@ echo json_encode([
     'last_heartbeat' => date('Y-m-d H:i:s'),
     'request' => $input
 ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+}
+// ==================== FUNCIONES HELPER JWE ====================
+
+function base64url_encode($data) {
+    return rtrim(strtr(base64_encode($data), '+/', '-_'), '=');
+}
+
+/**
+ * Encripta datos en un JWE usando Direct Encryption con AES-256-GCM
+ */
+function encryptJWE($payload, $secret) {
+    $header = ['alg' => 'dir', 'enc' => 'A256GCM'];
+    $encodedHeader = base64url_encode(json_encode($header));
+    
+    // Preparar clave (debe coincidir con la lógica de desencriptación)
+    if (strlen($secret) === 32) {
+        $key = $secret;
+    } else {
+        $key = hash('sha256', $secret, true);
+    }
+    
+    // IV de 12 bytes (96 bits) recomendado para GCM
+    $iv = openssl_random_pseudo_bytes(12);
+    $tag = ""; // Se pasará por referencia
+    
+    // Encriptar y generar Tag de autenticación
+    // IMPORTANTE: Pasar $encodedHeader como AAD para proteger la integridad del header
+    $ciphertext = openssl_encrypt($payload, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $iv, $tag, $encodedHeader, 16);
+    
+    if ($ciphertext === false) {
+        throw new Exception("Fallo al encriptar JWE: " . openssl_error_string());
+    }
+    
+    // JWE Compact Serialization: Header..IV.Ciphertext.Tag
+    return $encodedHeader . '..' . base64url_encode($iv) . '.' . base64url_encode($ciphertext) . '.' . base64url_encode($tag);
+}
+
+function base64url_decode($data) {
+    $remainder = strlen($data) % 4;
+    if ($remainder) {
+        $data .= str_repeat('=', 4 - $remainder);
+    }
+    return base64_decode(strtr($data, '-_', '+/'));
+}
+
+/**
+ * Desencripta un JWE usando Direct Encryption con AES-256-GCM
+ * Estructura esperada: Header.Key(empty).IV.Ciphertext.Tag
+ */
+function decryptJWE($jwe, $secret) {
+    $parts = explode('.', trim($jwe));
+    if (count($parts) !== 5) {
+        throw new Exception("Formato JWE inválido");
+    }
+
+    list($encodedHeader, $encodedKey, $encodedIv, $encodedCiphertext, $encodedTag) = $parts;
+
+    $header = json_decode(base64url_decode($encodedHeader), true);
+    if (!$header) {
+        throw new Exception("Header JWE corrupto");
+    }
+
+    // Validar algoritmos (Asumiendo Direct Encryption con AES-GCM)
+    // Si tu cliente usa otros algoritmos, ajusta estas validaciones
+    if (($header['alg'] ?? '') !== 'dir') throw new Exception("Algoritmo JWE no soportado (se espera 'dir')");
+    if (($header['enc'] ?? '') !== 'A256GCM') throw new Exception("Encriptación JWE no soportada (se espera 'A256GCM')");
+
+    $iv = base64url_decode($encodedIv);
+    $ciphertext = base64url_decode($encodedCiphertext);
+    $tag = base64url_decode($encodedTag);
+    
+    // En alg='dir', la clave compartida se usa directamente como CEK.
+    // AES-256 requiere exactamente 32 bytes.
+    if (strlen($secret) === 32) {
+        $key = $secret;
+    } else {
+        $key = hash('sha256', $secret, true);
+    }
+
+    // IMPORTANTE: Pasar el header codificado como AAD (Additional Authenticated Data) para validar la integridad
+    $decrypted = openssl_decrypt($ciphertext, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $iv, $tag, $encodedHeader);
+
+    if ($decrypted === false) {
+        throw new Exception("Fallo en desencriptación (firma o clave inválida) - OpenSSL: " . openssl_error_string());
+    }
+
+    $data = json_decode($decrypted, true);
+    if (json_last_error() !== JSON_ERROR_NONE) {
+        error_log("JWE Desencriptado exitosamente pero NO es JSON válido. Contenido: " . $decrypted);
+        throw new Exception("El contenido desencriptado no es un JSON válido");
+    }
+
+    return $data;
+}
 ?>
