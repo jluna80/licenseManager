@@ -1,0 +1,3 @@
+serverUrl=https://infoo.cl/licenseManager/api/heartbeat.php
+domain=wasabi.infoo.cl
+JWE_SECRET_KEY=12345678901234567890123456789012 # Cambia esto por tu clave secreta (debe ser la misma que en el servidor) puede ser un sha256 de tu clave original para asegurar que tenga la longitud correcta
